@@ -39,10 +39,6 @@ Then open `http://localhost:8000`. An internet connection is needed for three.js
 
 Pushing to `main` deploys to GitHub Pages.
 
-## Coming soon
-
-Updates, content and resources.
-
 ## Credits and licence
 
 Animal models by [Quaternius](https://quaternius.com) (CC0). 3D drawn with [three.js](https://threejs.org) (MIT).

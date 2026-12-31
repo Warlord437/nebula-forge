@@ -110,8 +110,11 @@ dialog canvas{display:block;max-width:100%;max-height:70vh;margin:0 auto 12px}
 #contact>div{width:min(380px,100%)}
 #contact h2{text-align:left;margin-bottom:20px}
 #contact .row{justify-content:flex-start}
-.next{margin:22px 0 0;font:700 19px/1.35 'Manrope',system-ui,sans-serif}
-@media (max-width:760px){#contact{align-items:flex-end;justify-content:center}#contact h2{text-align:center}.next{text-align:center}#contact .row{justify-content:center}}
+#contact h2{font-size:clamp(44px,6vw,76px);white-space:nowrap}
+.next{margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
+.next h3{margin:0 0 8px;font:600 12px/1 'Manrope',system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.75}
+.next ul{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none;font:300 26px/1.3 var(--display)}
+@media (max-width:760px){#contact{align-items:flex-end;justify-content:center}#contact h2{text-align:center}.next{text-align:center}.next ul{justify-content:center}#contact .row{justify-content:center}}
 footer{margin-top:-26px;padding:0 20px 10px;text-align:center;opacity:.6;font-size:11px}
 #pause,#mute{width:40px;height:40px;padding:0;font-size:15px}
 .cinema{position:relative;width:100vw;margin-left:calc(50% - 50vw);height:min(56.25vw,82svh);overflow:hidden}
@@ -155,7 +158,7 @@ footer{margin-top:-26px;padding:0 20px 10px;text-align:center;opacity:.6;font-si
 <div class="cinema"><video id="trailer" src="trailer.mp4" poster="trailer.jpg" muted loop playsinline preload="metadata" tabindex="0" aria-label="Trailer of our game. Press to play or pause."></video><button type="button" id="tsound" aria-pressed="false">Sound on</button></div>
 <p class="cta"><a href="https://wok-of-heaven.vercel.app" target="_blank" rel="noopener">Play the game</a><span>Runs in your browser. On a phone, hold it sideways.</span></p></section>
 
-<section class="panel" id="contact"><div><h2>Say hello</h2><textarea id="brief" aria-label="Your project" placeholder="Your project"></textarea><div class="row"><button type="button" id="copy">Copy</button><span id="copied" role="status"></span></div><p class="next"><strong>Coming soon: updates, content and resources.</strong></p></div></section>
+<section class="panel" id="contact"><div><h2>Say hello</h2><textarea id="brief" aria-label="Your project" placeholder="Your project"></textarea><div class="row"><button type="button" id="copy">Copy</button><span id="copied" role="status"></span></div><div class="next"><h3>Coming soon</h3><ul><li>Updates</li><li>Content</li><li>Resources</li></ul></div></div></section>
 
 </main>
 <footer>Animals by Quaternius (CC0). Drawn with three.js (MIT).</footer>
