@@ -1,5 +1,11 @@
-# Website
+# Nebula Forge
 
-This is an older version of my personal website and is no longer maintained.
+Studio website: a walk through a 3D forest with UX and web design samples, artwork and a game trailer.
 
-The current site is at [personal-website-omega-nine-33.vercel.app](https://personal-website-omega-nine-33.vercel.app), and its code lives in [personal-website](https://github.com/Warlord437/personal-website).
+Live at https://warlord437.github.io/Website/
+
+Plain HTML, no build step. `index.html` is the whole site. Pushing to `main` deploys it to GitHub Pages.
+
+The licence in `LICENSE` covers the code only. The trailer, artwork, designs and studio name are not licensed for reuse.
+
+Animal models by Quaternius (CC0). 3D drawn with three.js (MIT).
