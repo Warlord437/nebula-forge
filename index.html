@@ -95,12 +95,22 @@ h3 span{display:block;font:500 14px 'Manrope',system-ui,sans-serif;opacity:.7;ma
 #cut{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
 #cut:focus-visible+*,.view:focus-within .edge{box-shadow:0 0 0 3px #fff}
 .compare figcaption{display:flex;justify-content:space-between;font-size:13px;margin-top:10px;text-shadow:0 2px 10px #000}
-#gallery figure{margin:0 auto 14vh;display:flex;flex-direction:column;align-items:center}
-#gallery figure:last-child{margin-bottom:0}
-#gallery canvas{display:block;border-radius:12px;box-shadow:0 30px 60px #000a;background:#060a09}
-#gallery figcaption{margin-top:12px;text-align:center;font-size:15px}
+#art{width:100%;max-width:none;padding-left:0;padding-right:0}
+#art.veil::before{content:none}
+#gallery{height:calc(100svh + 6 * 70vh)}
+#gallery .stage{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;padding:56px 0 18px;box-sizing:border-box}
+#gallery .stage::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(closest-side,#040a09e6,#040a09a6 60%,#040a0900)}
+#art #gallery h2{font-size:clamp(38px,5.5vw,68px);margin:0}
+#gallery .deck{position:relative;flex:1;min-height:0;perspective:1400px;transform-style:preserve-3d}
+#gallery figure{position:absolute;left:50%;top:50%;margin:0;display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
+#gallery canvas{display:block;border-radius:14px;box-shadow:0 30px 70px #000c;background:#060a09}
+#gallery figcaption{margin-top:12px;text-align:center;font-size:15px;width:100%;min-height:66px;transition:opacity .35s}
 #gallery figcaption b{font:300 24px/1.2 var(--display);margin-right:8px}
 #gallery figcaption small{display:block;font-size:12px;opacity:.75;margin-top:4px}
+#gallery .dots{display:flex;gap:6px;justify-content:center}
+#gallery .dots button{width:28px;height:18px;padding:0;border:0;background:none;cursor:pointer}
+#gallery .dots button::before{content:'';display:block;height:3px;border-radius:2px;background:#fff4}
+#gallery .dots button[aria-current=true]::before{background:#ffd9a0}
 .screen{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#000;box-shadow:0 0 0 1px #f1ede026,0 40px 90px #000c,0 0 120px #ff6a3d33}
 .reels{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .reels canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;box-shadow:0 20px 50px #000a}
@@ -526,19 +536,25 @@ const animals = (() => {
     ['cat', 'Cat', 'A Gaussian lens pulls into focus.', 'Photo: Stefan van der Walt, CC0', cat, 120],
     ['coffee', 'Coffee', 'Typed in its own name, still steaming.', 'Photo: Rachel Michetti, CC0', coffee, 120],
     ['rocket', 'Rocket', 'A blueprint that lifts off.', 'Photo: SpaceX, public domain', rocket, 130]]
-  const pieces = ART.map(([id, name, note, credit, fx, most]) => {
-    const fig = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption')
+  const gallery = $('gallery'), stage = document.createElement('div'), deck = document.createElement('div'), dots = document.createElement('div')
+  stage.className = 'stage'; deck.className = 'deck'; dots.className = 'dots'
+  stage.append(gallery.parentElement.querySelector('h2'), deck, dots); gallery.append(stage)
+  const n = ART.length, LEAD = .4   // scroll room before the first picture and after the last
+  const pieces = ART.map(([id, name, note, credit, fx, most], i) => {
+    const fig = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption'), dot = document.createElement('button')
     cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', name + ' drawn in text characters')
     cap.innerHTML = `<b>${name}</b> <span>${note}</span><small>${credit}</small>`
-    fig.append(cv, cap); $('gallery').append(fig)
-    const img = new Image(), P = { cv, fx, most, img, S: null, last: '' }
+    fig.append(cv, cap); deck.append(fig)
+    dot.type = 'button'; dot.setAttribute('aria-label', 'Show ' + name); dots.append(dot)
+    dot.onclick = () => scrollTo({ top: gallery.getBoundingClientRect().top + scrollY + (i + LEAD) / (n - 1 + 2 * LEAD) * (gallery.offsetHeight - stage.offsetHeight), behavior: gentle ? 'auto' : 'smooth' })
+    const img = new Image(), P = { fig, cap, dot, cv, fx, most, img, S: null, last: '', wide: 0 }
     img.onload = () => size(P); img.src = `art/${id}.jpg`
     return P
   })
   function size(P) {
     const { img, cv } = P, g = cv.getContext('2d'), ratio = img.height / img.width
-    const w = Math.min($('gallery').clientWidth, Math.max(240, innerHeight * .68) / ratio), h = w * ratio, dpr = Math.min(devicePixelRatio || 1, 1.5)
-    cv.style.width = w + 'px'; cv.width = w * dpr; cv.height = h * dpr
+    const room = Math.max(220, innerHeight - (innerWidth < 700 ? 290 : 300)), w = Math.min(deck.clientWidth * (innerWidth < 700 ? .86 : .66), room / ratio), h = w * ratio, dpr = Math.min(devicePixelRatio || 1, 1.5)
+    P.wide = w; cv.style.width = w + 'px'; P.fig.style.width = w + 'px'; cv.width = w * dpr; cv.height = h * dpr
     const cols = Math.max(76, Math.min(P.most, w / (P.most > 150 ? 4.6 : 5.6) | 0)), rows = Math.round(cols * ratio * .6), cw = cv.width / cols, ch = cv.height / rows
     const b = document.createElement('canvas'); b.width = cols * 2; b.height = rows * 3
     const x = b.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, b.width, b.height)
@@ -550,21 +566,38 @@ const animals = (() => {
       put(i, j, c, ink, back) { g.fillStyle = back; g.fillRect(i * cw | 0, j * ch | 0, Math.ceil(cw) + 1, Math.ceil(ch) + 1); if (c !== ' ') { g.fillStyle = ink; g.fillText(c, (i + .5) * cw, (j + .5) * ch) } } }
     P.last = ''
   }
-  let then = 0, clock = 0
+  let then = 0, clock = 0, frame = 0, turn = null
   const tick = now => {
     requestAnimationFrame(tick)
+    const r = gallery.getBoundingClientRect()
+    if (r.bottom < 0 || r.top > innerHeight) { then = now; turn = null; return }
+    // where the scroll is, counted in pictures; each one rests in the middle for a while
+    const raw = clamp(-r.top / Math.max(1, r.height - stage.offsetHeight)) * (n - 1 + 2 * LEAD) - LEAD
+    const k = Math.floor(clamp(raw / (n - 1)) * (n - 1)), goal = Math.min(n - 1, k + ease((clamp(raw - k) - .22) / .56))
+    turn = turn === null || paused || gentle ? goal : turn + (goal - turn) * .16
+    const front = Math.round(turn)
+    pieces.forEach((P, i) => {
+      const d = i - turn, a = Math.abs(d), near = Math.max(-1, Math.min(1, d)), show = a < 1.8
+      P.fig.style.visibility = show ? 'visible' : 'hidden'
+      P.dot.setAttribute('aria-current', i === front)
+      if (!show) return
+      P.fig.style.transform = `translate(-50%,-50%) translateX(${d * P.wide * .76}px) ` + (gentle ? '' : `translateZ(${-Math.min(a, 1.6) * 240}px) rotateY(${-near * 40}deg)`)
+      P.fig.style.opacity = gentle ? clamp(1 - a * 1.6) : clamp((1.8 - a) / .8)
+      P.fig.style.filter = `brightness(${1 - Math.min(a, 1) * .5})`
+      P.fig.style.zIndex = 20 - Math.round(a * 6)
+      P.cap.style.opacity = a < .35 ? 1 : 0
+    })
     if (now - then < 45) return
     const still = paused || gentle
     if (!still) clock += Math.min((now - then) / 1000, .1)
-    then = now
-    for (const P of pieces) {
-      if (!P.S) continue
-      const r = P.cv.getBoundingClientRect()
-      if (r.bottom < 0 || r.top > innerHeight) continue
-      const p = clamp((innerHeight - r.top) / (innerHeight + r.height)), key = p.toFixed(3)
-      if (still && P.last === key) continue
+    then = now; frame++
+    pieces.forEach((P, i) => {
+      if (!P.S || Math.abs(i - turn) > 1.4) return
+      if (i !== front && frame % 4 && P.last) return      // side pictures redraw less often
+      const p = clamp(.5 + (raw - i) * .68), key = p.toFixed(3)
+      if (still && P.last === key) return
       P.last = key; P.fx(P.S, p, still ? 2 : clock)
-    }
+    })
   }
   requestAnimationFrame(tick)
   let wide = innerWidth
