@@ -95,11 +95,12 @@ h3 span{display:block;font:500 14px 'Manrope',system-ui,sans-serif;opacity:.7;ma
 #cut{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
 #cut:focus-visible+*,.view:focus-within .edge{box-shadow:0 0 0 3px #fff}
 .compare figcaption{display:flex;justify-content:space-between;font-size:13px;margin-top:10px;text-shadow:0 2px 10px #000}
-#easel{display:flex;justify-content:center}
-#ascii{display:block;border-radius:12px;box-shadow:0 30px 60px #000a;touch-action:pan-y;cursor:crosshair}
-#gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
-#gallery button[aria-pressed=true]{background:var(--ink);color:#06110e;text-shadow:none}
-#credit{min-height:1.4em;margin:10px 0 0;text-align:center;font-size:13px;opacity:.85}
+#gallery figure{margin:0 auto 14vh;display:flex;flex-direction:column;align-items:center}
+#gallery figure:last-child{margin-bottom:0}
+#gallery canvas{display:block;border-radius:12px;box-shadow:0 30px 60px #000a;background:#060a09}
+#gallery figcaption{margin-top:12px;text-align:center;font-size:15px}
+#gallery figcaption b{font:300 24px/1.2 var(--display);margin-right:8px}
+#gallery figcaption small{display:block;font-size:12px;opacity:.75;margin-top:4px}
 .screen{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#000;box-shadow:0 0 0 1px #f1ede026,0 40px 90px #000c,0 0 120px #ff6a3d33}
 .reels{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .reels canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;display:block;box-shadow:0 20px 50px #000a}
@@ -149,7 +150,7 @@ footer{margin-top:-26px;padding:0 20px 10px;text-align:center;opacity:.6;font-si
 <figcaption><span>Sketch</span><span>Drag to compare</span><span>Finished</span></figcaption></figure>
 </section>
 
-<section class="panel veil" id="art"><h2>Art</h2><div id="easel"><canvas id="ascii" role="img" aria-label="Artwork drawn in text characters"></canvas></div><div id="gallery"></div><p id="credit" role="status"></p><input id="file" type="file" accept="image/*" hidden></section>
+<section class="panel veil" id="art"><h2>Art</h2><div id="gallery"></div></section>
 
 <section class="panel veil" id="games"><h2>Our own game design</h2>
 <div class="cinema"><video id="trailer" src="trailer.mp4" poster="trailer.jpg" muted loop playsinline preload="metadata" tabindex="0" aria-label="Trailer of our game. Press to play or pause."></video><button type="button" id="tsound" aria-pressed="false">Sound on</button></div>
@@ -328,100 +329,246 @@ const animals = (() => {
   cut.oninput = () => box.style.setProperty('--cut', cut.value + '%')
 })()
 
-// ── ASCII art: each character is chosen for its shape as well as its brightness ──
+// ── ASCII art: six pictures, six treatments, all driven by scroll ──
 ;(() => {
-  const ART = [['starry', 'Starry Night', 'Vincent van Gogh, 1889'], ['tiger', 'Tiger', 'Henri Rousseau, Surprised!, 1891, detail'], ['david', 'David', 'Michelangelo. Photo by Jörg Bittner Unna, CC BY 3.0, cropped'], ['cat', 'Cat', 'Photo: Stefan van der Walt, CC0'], ['coffee', 'Coffee', 'Photo: Rachel Michetti, CC0'], ['rocket', 'Rocket', 'Photo: SpaceX, public domain']]
-  const cv = $('ascii'), g = cv.getContext('2d'), buf = document.createElement('canvas'), FONT = 'ui-monospace,Menlo,Consolas,monospace'
-  const CHARS = " .'`^,:;-_~+<>i!lI?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$=\"TVAHKNPDRSEFG2345679gsye"
-  // measure how much ink each character puts in six parts of its cell
+  const clamp = n => n < 0 ? 0 : n > 1 ? 1 : n, mix = (a, b, k) => a + (b - a) * k, ease = k => (k = clamp(k), k * k * (3 - 2 * k))
+  const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s) }
+  const rgb = (r, g, b) => `rgb(${r > 255 ? 255 : r | 0},${g > 255 ? 255 : g | 0},${b > 255 ? 255 : b | 0})`
+  const FONT = 'ui-monospace,Menlo,Consolas,monospace'
+  const CHARS = " .'`^,:;-_~+<>i!lI?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$="
   const SHAPES = (() => {
     const c = document.createElement('canvas'), W = 24, H = 40; c.width = W; c.height = H
-    const x = c.getContext('2d', { willReadFrequently: true }); x.font = `34px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'
+    const x = c.getContext('2d', { willReadFrequently: true }); x.font = `34px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'
     const all = [...new Set(CHARS)].map(ch => {
-      x.clearRect(0, 0, W, H); x.fillStyle = '#fff'; x.fillText(ch, W / 2, H / 2)
+      x.clearRect(0, 0, W, H); x.fillText(ch, W / 2, H / 2)
       const d = x.getImageData(0, 0, W, H).data, v = [0, 0, 0, 0, 0, 0]
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) v[(j * 3 / H | 0) * 2 + (i * 2 / W | 0)] += d[(j * W + i) * 4 + 3] / 255 / (W * H / 6)
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) v[(j * 3 / H | 0) * 2 + (i * 2 / W | 0)] += d[(j * W + i) * 4 + 3]
       return [ch, v]
     })
     const top = Math.max(...all.flatMap(s => s[1]))
     return all.map(([ch, v]) => [ch, v.map(n => n / top)])
   })()
   const seen = new Map()
-  function match(v) {
-    const key = v.map(n => n * 9 + .5 | 0).join('')
+  function shape(v) {
+    const top = Math.max(...v); if (top < .04) return ' '
+    const q = v.map(n => Math.pow(n / top, 2) * Math.pow(top, .7))
+    const key = q.map(n => n * 8 + .5 | 0).join()
     let ch = seen.get(key)
     if (ch === undefined) {
       let best = 1e9
-      for (const [c, s] of SHAPES) { let d = 0; for (let k = 0; k < 6; k++) d += (s[k] - v[k]) ** 2; if (d < best) { best = d; ch = c } }
+      for (const [c, s] of SHAPES) { let d = 0; for (let k = 0; k < 6; k++) d += (s[k] - q[k]) ** 2; if (d < best) { best = d; ch = c } }
       seen.set(key, ch)
     }
     return ch
   }
-  let img = null, cells = [], cw = 0, chh = 0, start = 0, lens = null, raf = 0
-  function build() {
-    if (!img) return
-    const box = $('easel'), dpr = Math.min(devicePixelRatio || 1, 2), ratio = img.height / img.width
-    const w = Math.min(box.clientWidth, Math.max(240, innerHeight * .56) / ratio), h = w * ratio
-    cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr
-    const cols = Math.max(64, Math.min(150, w / 5.4 | 0)), rows = Math.round(cols * ratio * .6)
-    cw = cv.width / cols; chh = cv.height / rows
-    buf.width = cols * 2; buf.height = rows * 3
-    const b = buf.getContext('2d', { willReadFrequently: true }); b.filter = 'saturate(1.2) contrast(1.15)'; b.drawImage(img, 0, 0, buf.width, buf.height)
-    const d = b.getImageData(0, 0, buf.width, buf.height).data, lum = new Float32Array(buf.width * buf.height)
-    for (let i = 0; i < lum.length; i++) lum[i] = (d[i * 4] * .2126 + d[i * 4 + 1] * .7152 + d[i * 4 + 2] * .0722) / 255
-    const sorted = [...lum].sort((a, z) => a - z), lo = sorted[sorted.length * .02 | 0], hi = sorted[sorted.length * .98 | 0]
-    cells = []
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const v = [], rgb = [0, 0, 0]
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) {
-        const p = (y * 3 + j) * buf.width + x * 2 + i
-        v.push(Math.max(0, Math.min(1, (lum[p] - lo) / (hi - lo || 1))))
-        for (let k = 0; k < 3; k++) rgb[k] += d[p * 4 + k] / 6
+  // three box blurs are close to a Gaussian
+  function blur(src, w, h, r) {
+    let a = Float32Array.from(src), b = new Float32Array(a.length)
+    const pass = (from, to, len, lines, step, jump) => {
+      for (let l = 0; l < lines; l++) for (let c = 0; c < 3; c++) {
+        const at = i => from[(l * jump + Math.max(0, Math.min(len - 1, i)) * step) * 3 + c]
+        let sum = 0; for (let i = -r; i <= r; i++) sum += at(i)
+        for (let i = 0; i < len; i++) { to[(l * jump + i * step) * 3 + c] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r) }
       }
-      const top = Math.max(...v), mean = v.reduce((a, n) => a + n) / 6
-      const ch = match(v.map(n => top ? Math.pow(n / top, 2) * Math.pow(top, .75) : 0))
-      const gain = (165 + 90 * mean) / Math.max(1, ...rgb)
-      cells.push({ x, y, ch, ink: `rgb(${rgb.map(n => Math.min(255, n * gain) | 0)})`, back: `rgb(${rgb.map(n => n * .58 | 0)})`, at: (x / cols + y / rows) * .5 })
     }
-    draw(performance.now())
+    for (let k = 0; k < 3; k++) { pass(a, b, w, h, 1, w); pass(b, a, h, w, w, 1) }
+    return a
   }
-  function draw(now) {
-    cancelAnimationFrame(raf)
-    const t = paused || gentle ? 2 : (now - start) / 1300
-    g.fillStyle = '#060a09'; g.fillRect(0, 0, cv.width, cv.height)
-    g.font = `${chh * 1.04}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
-    for (const c of cells) {
-      if (t < c.at) continue
-      g.fillStyle = c.back; g.fillRect(c.x * cw, c.y * chh, cw + 1, chh + 1)
-      g.fillStyle = c.ink; g.fillText(t < c.at + .18 ? CHARS[Math.random() * CHARS.length | 0] : c.ch, (c.x + .5) * cw, (c.y + .5) * chh)
+  // colour and brightness at a point of the picture
+  function read(S, u, v, from = S.sharp) {
+    const i = (Math.max(0, Math.min(S.h - 1, v * S.h | 0)) * S.w + Math.max(0, Math.min(S.w - 1, u * S.w | 0))) * 3
+    const r = from[i], g = from[i + 1], b = from[i + 2]
+    return [r, g, b, clamp(((r * .2126 + g * .7152 + b * .0722) / 255 - S.lo) / (S.hi - S.lo))]
+  }
+  // the six brightness samples and mean colour of one cell
+  function cell(S, x, y, warp, from) {
+    const v = [], c = [0, 0, 0]; let mean = 0
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) {
+      let u = (x + (i + .5) / 2) / S.cols, w = (y + (j + .5) / 3) / S.rows
+      if (warp) [u, w] = warp(u, w)
+      const s = read(S, u, w, from); v.push(s[3]); mean += s[3] / 6
+      for (let k = 0; k < 3; k++) c[k] += s[k] / 6
     }
-    if (lens) {
-      g.save(); g.beginPath(); g.arc(lens[0], lens[1], cv.width * .13, 0, TAU); g.clip(); g.drawImage(img, 0, 0, cv.width, cv.height); g.restore()
-      g.strokeStyle = '#f3efdd'; g.lineWidth = 2; g.beginPath(); g.arc(lens[0], lens[1], cv.width * .13, 0, TAU); g.stroke()
+    return { v, c, mean }
+  }
+  const lit = (c, l, lo = 150) => { const k = (lo + (255 - lo) * l) / Math.max(1, ...c); return rgb(c[0] * k, c[1] * k, c[2] * k) }
+  function grid(S, fn) { for (let y = 0; y < S.rows; y++) for (let x = 0; x < S.cols; x++) { const o = fn(x, y, (x + .5) / S.cols, (y + .5) / S.rows); if (o) S.put(x, y, o[0], o[1], o[2]) } }
+
+  // 1 Starry Night: the sky turns and a wave of contrast rolls across it
+  function starry(S, p, t) {
+    const eddies = [[.47, .40, .2], [.66, .52, .11], [.9, .15, .13], [.35, .63, .09], [.11, .06, .08]]
+    const warp = (u, v) => {
+      for (const [cu, cv, r] of eddies) {
+        const dx = u - cu, dy = (v - cv) * .8, d = Math.hypot(dx, dy)
+        if (d >= r) continue
+        const a = (.35 + p * 1.1) * Math.sin(t * 1.5 - d / r * 4) * (1 - d / r), s = Math.sin(a), c = Math.cos(a)
+        return [cu + dx * c - dy * s, cv + (dx * s + dy * c) / .8]
+      }
+      return [u, v]
     }
-    if (t < 1.2) raf = requestAnimationFrame(draw)
+    grid(S, (x, y, u, v) => {
+      const k = cell(S, x, y, v < .7 ? warp : null), g = Math.pow(2, Math.sin(u * 8 + v * 5 - t * 2.2) * (.35 + p * .5))
+      const m = Math.pow(k.mean, g), twinkle = k.mean > .68 ? 1 + .35 * Math.sin(t * 5 + hash(x * 7 + y) * 6) : 1
+      const c = k.c.map(n => n * twinkle)
+      return [shape(k.v.map(n => Math.pow(n, g))), lit(c, m, 70 + 90 * m), rgb(c[0] * .55 * (.5 + m), c[1] * .55 * (.5 + m), c[2] * .55 * (.5 + m))]
+    })
   }
-  function show(src, label, credit) {
-    const next = new Image()
-    next.onload = () => { img = next; start = performance.now(); cv.setAttribute('aria-label', label + ' drawn in text characters'); $('credit').textContent = credit; build() }
-    next.onerror = () => $('credit').textContent = 'That picture could not be opened.'
-    next.src = src
+
+  // 2 Tiger: a real photograph in fine characters, with grass that sways and parts as you scroll
+  const BODY = [[0,162],[60,132],[180,100],[300,57],[350,37],[420,17],[470,4],[540,22],[610,37],[640,17],[690,7],[712,17],[705,72],[680,104],[715,172],[728,222],[720,292],[700,362],[690,402],[700,432],[665,482],[630,532],[580,542],[530,532],[470,512],[440,542],[435,602],[420,642],[405,710],[0,710]]
+  const inside = (u, v) => { let hit = false; for (let i = 0, j = BODY.length - 1; i < BODY.length; j = i++) { const a = BODY[i][0] / 900, b = BODY[i][1] / 710, c = BODY[j][0] / 900, d = BODY[j][1] / 710; if (b > v !== d > v && u < (c - a) * (v - b) / (d - b) + a) hit = !hit } return hit }
+  function tiger(S, p, t) {
+    S.body ||= Array.from({ length: S.cols * S.rows }, (_, i) => inside((i % S.cols + .5) / S.cols, ((i / S.cols | 0) + .5) / S.rows))
+    const open = ease((p - .15) * 2.2), gust = u => Math.sin(t * 1.9 + u * 7) + .4 * Math.sin(t * 3.7 + u * 19)
+    // front grass: rows of blades that lean with the wind and move aside from the middle
+    const front = new Map()
+    for (let n = 0; n < S.cols * 1.5; n++) {
+      const home = hash(n + 3), side = home < .5 ? -1 : 1, base = home + side * open * .3 * (1 - Math.abs(home - .5))
+      const tall = (.16 + hash(n + 9) * .34) * (1 - open * .55), lean = gust(home) * .03 + side * open * .09
+      for (let s = 0; s < tall * S.rows; s++) {
+        const k = s / (tall * S.rows), x = (base + lean * k * k) * S.cols | 0, y = S.rows - 1 - s
+        if (x >= 0 && x < S.cols) front.set(y * S.cols + x, [k > .88 ? "'" : lean * k > .012 ? '/' : lean * k < -.012 ? '\\' : '|', k, hash(n)])
+      }
+    }
+    grid(S, (x, y, u, v) => {
+      const i = y * S.cols + x, g = front.get(i)
+      if (g) { const [ch, k, h] = g, l = 70 + k * 130 + h * 40; return [ch, rgb(l * .55, l, l * .28), rgb(8 + k * 20, 22 + k * 34, 6 + k * 8)] }
+      if (S.body[i]) {
+        const k = cell(S, x, y), c = k.c, l = k.mean
+        const eye = Math.min(Math.hypot(u - 500 / 900, (v - 257 / 710) * .79), Math.hypot(u - 653 / 900, (v - 244 / 710) * .79))
+        if (eye < .012) return t % 4.5 < .16 ? ['-', '#2a1204', '#8a4a10'] : eye < .0048 ? ['@', '#000', '#3a2204'] : ['o', '#5a3202', '#f4c542']
+        const boost = n => (n - 118) * 1.18 + 128
+        const ink = [boost(c[0]) * 1.08, boost(c[1]), boost(c[2]) * .85].map(n => Math.max(0, n))
+        return [shape(k.v.map(n => .2 + n * .8)), rgb(ink[0] * 1.15 + 18, ink[1] * 1.15 + 14, ink[2] * 1.15 + 10), rgb(ink[0] * .68, ink[1] * .64, ink[2] * .6)]
+      }
+      // behind him: the gravel of the photo, blurred and turned to deep jungle green
+      const b = cell(S, x, y, null, S.soft2), w = gust(u + v * .6), l = clamp(b.mean * .9 + w * .07)
+      const ch = l < .22 ? ' ' : l < .4 ? "'" : w > .5 ? ')' : w < -.5 ? '(' : hash(i) > .6 ? 'Y' : '|'
+      return [ch, rgb(30 + l * 55, 70 + l * 130, 34 + l * 50), rgb(6 + l * 20, 18 + l * 46, 12 + l * 22)]
+    })
   }
-  const dock = $('gallery')
-  const press = b => [...dock.children].forEach(c => c.setAttribute('aria-pressed', c === b))
-  ART.forEach(([id, name, credit]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = name
-    b.onclick = () => { press(b); show(`art/${id}.jpg`, name, credit) }
-    dock.append(b)
+
+  // 3 David: dot dithering on black, lit by a lamp that crosses as you scroll
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+  function david(S, p, t) {
+    const lamp = -.1 + ease(p * 1.35 - .1) * 1.15 + Math.sin(t * .8) * .03
+    grid(S, (x, y, u, v) => {
+      const k = cell(S, x, y), light = .72 + .75 * Math.exp(-((u - lamp) ** 2) / .07)
+      const l = clamp(Math.pow(k.mean, 1.5) * light), n = l * 5 + (BAYER[(y % 4) * 4 + x % 4] / 16 - .5) * 1.1
+      const ch = ' .:+*#'[Math.max(0, Math.min(5, n | 0))], tone = 110 + 145 * l
+      return [ch, rgb(tone, tone * .96, tone * .87), '#07080a']
+    })
+  }
+
+  // 4 Cat: a Gaussian lens pulls into focus, then she blinks
+  function cat(S, p, t) {
+    const f = ease((p - .16) * 2.8), from = f < .5 ? S.soft2 : S.soft, to = f < .5 ? S.soft : S.sharp, k2 = f < .5 ? f * 2 : f * 2 - 1
+    const blink = t % 4.5 < .22
+    grid(S, (x, y, u, v) => {
+      const a = cell(S, x, y, null, from), b = cell(S, x, y, null, to), val = a.v.map((n, i) => mix(n, b.v[i], k2))
+      const c = a.c.map((n, i) => mix(n, b.c[i], k2)), l = mix(a.mean, b.mean, k2)
+      const eye = Math.hypot((u - .385) / .065, (v - .375) / .07) < 1 || Math.hypot((u - .705) / .06, (v - .455) / .07) < 1
+      if (eye && blink) return [Math.abs(v - (u < .55 ? .375 : .455)) < .018 ? '=' : '~', '#5a4030', '#a88668']
+      if (eye && f > .6 && c[1] > c[2] * 1.25) { const glow = 1.15 + .2 * Math.sin(t * 3); return ['@', rgb(c[0] * glow, c[1] * glow * 1.1, c[2] * .6), rgb(c[0] * .6, c[1] * .65, c[2] * .25)] }
+      const ch = f < .35 ? ' .:-=+*#%@'[clamp(l) * 9.99 | 0] : shape(val)
+      return [ch, lit(c, l, 130), rgb(c[0] * .6, c[1] * .6, c[2] * .6)]
+    })
+  }
+
+  // 5 Coffee: typed with its own name in sepia, with rippling coffee and rising steam
+  function coffee(S, p, t) {
+    const warp = (u, v) => {
+      const dx = (u - .485) / .12, dy = (v - .33) / .12, d = Math.hypot(dx, dy)
+      if (d > 1) return [u, v]
+      const push = Math.sin(d * 11 - t * 4) * .012 * (1 - d)
+      return [u + dx * push, v + dy * push]
+    }
+    grid(S, (x, y, u, v) => {
+      const k = cell(S, x, y, warp), l = k.mean
+      if (v < .38) {
+        const rise = (.38 - v) / .38, sway = Math.sin(v * 17 + t * 2.3) * .045 * (.4 + rise)
+        for (let j = -1; j < 2; j++) {
+          const d = Math.abs(u - .485 - j * .055 - sway * (j ? j : 1))
+          if (d < .009 + rise * .012 && Math.sin(v * 26 + t * 3.4 + j * 2) > .45 - p * .5 && hash(x + y * 5) > .25) return [rise > .55 ? '.' : j < 0 ? '(' : j > 0 ? ')' : 'S', rgb(255, 244, 225), rgb(70 + 90 * l, 55 + 70 * l, 42 + 55 * l)]
+        }
+      }
+      const ch = l < .1 ? ' ' : 'coffee'[(x + y * 2) % 6], tone = Math.pow(l, .85)
+      return [l > .72 ? ch.toUpperCase() : ch, rgb(70 + 200 * tone, 40 + 185 * tone, 22 + 150 * tone), rgb(18 + 105 * tone, 10 + 72 * tone, 6 + 45 * tone)]
+    })
+  }
+
+  // 6 Rocket: a blueprint of its edges, and it launches as you scroll
+  function rocket(S, p, t) {
+    const up = ease((p - .42) * 2.4) * .55, shake = up > 0 && up < .5 ? Math.sin(t * 40) * .004 : 0
+    const body = (u, v) => u > .478 && u < .524 && v > .27 && v < .93
+    const place = (u, v) => body(u - shake, v + up) ? [u - shake, v + up] : body(u, v) ? [u + .06, v] : [u, v]
+    const at = (u, v) => read(S, ...place(u, v), S.soft)[3]
+    grid(S, (x, y, u, v) => {
+      const du = 1 / S.cols, dv = 1 / S.rows, gx = at(u + du, v) - at(u - du, v), gy = at(u, v + dv) - at(u, v - dv), edge = Math.hypot(gx, gy)
+      const ship = body(u - shake, v + up), tail = .93 - up
+      if (up > .01 && v > tail) {
+        const deep = v - tail, wide = .014 + deep * .55 * clamp(up * 3), off = Math.abs(u - .501 + Math.sin(v * 30 - t * 9) * .012 * deep * 8)
+        if (off < .02 && deep < .2) return ['*#%@'[hash(x + y * 3 + Math.floor(t * 14)) * 4 | 0], '#fff3b0', '#e8601c']
+        if (off < wide && hash(x * 3 + y + Math.floor(t * 6 - y * .5)) > .35 + off / wide * .4) return [off < wide * .5 ? 'O' : 'o', '#c9d4df', '#243247']
+      }
+      if (edge > .11) { const a = (Math.atan2(gy, gx) / Math.PI + 1) % 1; return [a < .125 || a >= .875 ? '|' : a < .375 ? '/' : a < .625 ? '-' : '\\', ship ? '#ffffff' : '#6fd3ff', ship ? '#1c4d7d' : '#071a30'] }
+      const l = at(u, v), star = v < .5 && hash(x * 13 + y * 71) > .985
+      if (ship && l > .25) return ['#', '#eaf6ff', '#0f3a63']
+      if (star) return [Math.sin(t * 3 + x) > 0 ? '+' : '.', '#bfe6ff', '#071a30']
+      return [x % 8 === 0 || y % 4 === 0 ? '.' : l > .6 ? ':' : ' ', l > .6 ? '#8fe0ff' : '#1d5a87', '#071a30']
+    })
+  }
+
+  const ART = [
+    ['starry', 'Starry Night', 'The sky turns and contrast rolls across it.', 'Vincent van Gogh, 1889', starry, 130],
+    ['tiger', 'Tiger', 'The grass sways and parts as you scroll.', 'Photo: Mathias Appel, CC0, cropped', tiger, 160],
+    ['david', 'David', 'Dithered dots under a moving lamp.', 'Michelangelo. Photo by Jörg Bittner Unna, CC BY 3.0, cropped', david, 140],
+    ['cat', 'Cat', 'A Gaussian lens pulls into focus.', 'Photo: Stefan van der Walt, CC0', cat, 120],
+    ['coffee', 'Coffee', 'Typed in its own name, still steaming.', 'Photo: Rachel Michetti, CC0', coffee, 120],
+    ['rocket', 'Rocket', 'A blueprint that lifts off.', 'Photo: SpaceX, public domain', rocket, 130]]
+  const pieces = ART.map(([id, name, note, credit, fx, most]) => {
+    const fig = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption')
+    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', name + ' drawn in text characters')
+    cap.innerHTML = `<b>${name}</b> <span>${note}</span><small>${credit}</small>`
+    fig.append(cv, cap); $('gallery').append(fig)
+    const img = new Image(), P = { cv, fx, most, img, S: null, last: '' }
+    img.onload = () => size(P); img.src = `art/${id}.jpg`
+    return P
   })
-  const own = document.createElement('button'); own.type = 'button'; own.textContent = 'Your photo'; own.onclick = () => $('file').click(); dock.append(own)
-  $('file').onchange = e => { const f = e.target.files[0]; if (!f) return; press(own); const r = new FileReader(); r.onload = () => show(r.result, 'Your photo', 'Your photo stays on your device.'); r.readAsDataURL(f); e.target.value = '' }
-  const point = e => { const r = cv.getBoundingClientRect(); lens = [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; if (img) draw(performance.now()) }
-  cv.addEventListener('pointermove', point); cv.addEventListener('pointerdown', point)
-  for (const ev of ['pointerleave', 'pointercancel']) cv.addEventListener(ev, () => { lens = null; if (img) draw(performance.now()) })
+  function size(P) {
+    const { img, cv } = P, g = cv.getContext('2d'), ratio = img.height / img.width
+    const w = Math.min($('gallery').clientWidth, Math.max(240, innerHeight * .68) / ratio), h = w * ratio, dpr = Math.min(devicePixelRatio || 1, 1.5)
+    cv.style.width = w + 'px'; cv.width = w * dpr; cv.height = h * dpr
+    const cols = Math.max(76, Math.min(P.most, w / (P.most > 150 ? 4.6 : 5.6) | 0)), rows = Math.round(cols * ratio * .6), cw = cv.width / cols, ch = cv.height / rows
+    const b = document.createElement('canvas'); b.width = cols * 2; b.height = rows * 3
+    const x = b.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, b.width, b.height)
+    const d = x.getImageData(0, 0, b.width, b.height).data, sharp = new Float32Array(b.width * b.height * 3), lum = []
+    for (let i = 0; i < b.width * b.height; i++) { for (let k = 0; k < 3; k++) sharp[i * 3 + k] = d[i * 4 + k]; lum.push((d[i * 4] * .2126 + d[i * 4 + 1] * .7152 + d[i * 4 + 2] * .0722) / 255) }
+    lum.sort((a, z) => a - z)
+    g.font = `bold ${ch * 1.08}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    P.S = { cols, rows, w: b.width, h: b.height, sharp, soft: blur(sharp, b.width, b.height, 2), soft2: blur(sharp, b.width, b.height, 6), lo: lum[lum.length * .02 | 0], hi: lum[lum.length * .98 | 0],
+      put(i, j, c, ink, back) { g.fillStyle = back; g.fillRect(i * cw | 0, j * ch | 0, Math.ceil(cw) + 1, Math.ceil(ch) + 1); if (c !== ' ') { g.fillStyle = ink; g.fillText(c, (i + .5) * cw, (j + .5) * ch) } } }
+    P.last = ''
+  }
+  let then = 0, clock = 0
+  const tick = now => {
+    requestAnimationFrame(tick)
+    if (now - then < 45) return
+    const still = paused || gentle
+    if (!still) clock += Math.min((now - then) / 1000, .1)
+    then = now
+    for (const P of pieces) {
+      if (!P.S) continue
+      const r = P.cv.getBoundingClientRect()
+      if (r.bottom < 0 || r.top > innerHeight) continue
+      const p = clamp((innerHeight - r.top) / (innerHeight + r.height)), key = p.toFixed(3)
+      if (still && P.last === key) continue
+      P.last = key; P.fx(P.S, p, still ? 2 : clock)
+    }
+  }
+  requestAnimationFrame(tick)
   let wide = innerWidth
-  addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; build() } })
-  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); dock.firstChild.click() } }, { rootMargin: '200px' }).observe($('easel'))
+  addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; pieces.forEach(P => P.img.complete && size(P)) } })
 })()
 
 ;(() => {
@@ -448,7 +595,6 @@ const animals = (() => {
   const enter = (targets, trigger, vars) => gsap.from(targets, { ...vars, scrollTrigger: { trigger, start: 'top 80%', toggleActions: 'play none none reverse' } })
   enter('.flow li', '#flow', { y: 90, opacity: 0, stagger: .18, duration: .9, ease: 'back.out(1.5)' })
   enter('#compare', '#compare', { y: 80, opacity: 0, duration: 1, ease: 'power3.out' })
-  enter('#easel', '#easel', { scale: .85, opacity: 0, duration: 1.1, ease: 'expo.out' })
   const reveal = { trigger: '.cinema', start: 'top bottom', end: 'center 68%', scrub: true }
   gsap.fromTo('.cinema', { clipPath: 'inset(20% 24% 20% 24% round 180px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none', scrollTrigger: reveal })
   gsap.fromTo('#trailer', { scale: 1.35 }, { scale: 1, ease: 'none', scrollTrigger: reveal })
